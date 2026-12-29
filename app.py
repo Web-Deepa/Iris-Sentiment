@@ -85,6 +85,12 @@ with gr.Blocks(title="Iris Classifier and Sentiment Analysis") as app:
                  )
          gr.on(button.click, analyze_sentiment, text_input, sentiment_output)
 
+         gr.Markdown(
+        "<div style='text-align: center; margin-top: 20px; color: gray;'>"
+        "Developed by <a href='https://github.com' target='_blank'>Deepa</a> | "
+        "Powered by Gradio and Hugging Face Transformers"
+        "</div>"
+    )     
 
 #main
 if __name__ == "__main__":
