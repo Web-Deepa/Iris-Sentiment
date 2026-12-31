@@ -31,10 +31,10 @@ Then open http://localhost:8501. The first sentiment analysis downloads the mode
 
 ## Deploy on Streamlit Community Cloud
 
-1. Push `app.py` and `requirements.txt` to GitHub.
-2. Sign in at https://share.streamlit.io with GitHub.
-3. Click **Create app** and select the repository, branch and `app.py`.
-4. Choose Python 3.12 under **Advanced settings**, then click **Deploy**.
+Push project to GitHub
+Login Streamlit with Github
+Connect GitHub repository
+Deploy app
 
 ## Project Structure
 
@@ -44,7 +44,7 @@ Then open http://localhost:8501. The first sentiment analysis downloads the mode
 └── README.md
 ```
 
-
+live link:https://iris-sentiment-app.streamlit.app
 
 ## Author
 
