@@ -1,6 +1,7 @@
 
-gradio
+streamlit
 numpy
 scikit-learn
 transformers
 torch
+

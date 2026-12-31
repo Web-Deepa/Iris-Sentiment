@@ -1,98 +1,87 @@
-import gradio as gr
+import streamlit as st
 from sklearn.datasets import load_iris
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.model_selection import cross_val_score
 from transformers import pipeline
 
-# Load the Iris dataset and model definition
-iris = load_iris()
-model = RandomForestClassifier(n_estimators=100,random_state=42)
-accuracy = cross_val_score(model, iris.data, iris.target, cv=5).mean()
-model.fit(iris.data, iris.target)
+st.set_page_config(page_title="Iris Classifier and Sentiment Analysis", page_icon="🌸")
 
-#sentiment analysis pipeline
-sentiment = pipeline("sentiment-analysis",model="cardiffnlp/twitter-roberta-base-sentiment-latest",)
 
-SPECIES=[name.title() for name in iris.target_names ]
 EMOJI={
     "positive": "😊",
     "neutral": "😐",
     "negative": "😞"
 }
 
-def predict_species(sepal_length, sepal_width, petal_length, petal_width):
-    """Predict the species of an iris flower based on its measurements."""
-    
-    features = [[sepal_length, sepal_width, petal_length, petal_width]]
-    probs = model.predict_proba(features)[0]
+FIELDS = [  # label, key, min, max, default
+    ("Sepal Length (cm)", "sl", 4.0, 8.0, 5.0),
+    ("Sepal Width (cm)", "sw", 2.0, 4.5, 3.0),
+    ("Petal Length (cm)", "pl", 1.0, 7.0, 4.0),
+    ("Petal Width (cm)", "pw", 0.1, 2.5, 1.0),
+]
 
-    return {name:float(p) for name, p in zip(SPECIES, probs)}
+EXAMPLES = {
+    "Setosa": [5.1, 3.5, 1.4, 0.2],
+    "Versicolor": [6.7, 3.1, 4.7, 1.5],
+    "Virginica": [7.2, 3.6, 6.1, 2.5],
+}                        
 
-def analyze_sentiment(text):
-    """Analyze the sentiment of a given text."""
-    if not text or not any(char.isalpha() for char in text):
-        raise gr.Error("Please enter valid text containing words (not just numbers or symbols).")
-    
-    results = sentiment(text, top_k=None, truncation=True, max_length=512)
-    return {f"{EMOJI[r['label']]} {r['label'].title()}": r['score'] for r in results}
+@st.cache_resource #load once not on every click
+
+def load_iris_model():
+     iris = load_iris()
+     model = RandomForestClassifier(n_estimators=100, random_state=42)
+     accuracy = cross_val_score(model, iris.data, iris.target, cv=5).mean()
+     model.fit(iris.data, iris.target)
+     return model,[n.title() for n in iris.target_names], accuracy
+
+@st.cache_resource(show_spinner="Loading sentiment analysis model...")
+
+def load_sentiment_model():
+    return pipeline("sentiment-analysis",model="cardiffnlp/twitter-roberta-base-sentiment-latest")
+
+def use_example(values):
+  for(_,key,*_),value in zip(FIELDS,values):
+      st.session_state[key]=value
+
+st.title("Iris Classifier and Sentiment Analyzer")
+iris_tab ,sentiment_tab = st.tabs(["🌸 Iris Classifier", "💬 Sentiment Analysis"])
+
+with iris_tab:
+     model,species,accuracy = load_iris_model()
+     st.write("5-fold cross validation accuracy of the model: **{accuracy:.2%}**")
+
+     for column,(name,values)in zip(st.columns(3),EXAMPLES.items()):
+        column.button(name,on_click=use_example,args=(values,))
+
+     features = []
+     for label, key, low, high, default in FIELDS:
+        st.session_state.setdefault(key, default)
+        features.append(st.slider(label, low, high, step=0.1, key=key)) 
 
 
-with gr.Blocks(title="Iris Classifier and Sentiment Analysis") as app:
-     gr.Markdown("# Iris Classifier & Sentiment Analyzer")
-     with gr.Tab("🌸 Iris"):
-         gr.Markdown(
-             "Move the sliders to input the measurements of an iris flower and predict its species."
-             f"5-fold cross-validation accuracy of the model: ** {accuracy:.2%} **" 
-         )
+     probs=model.predict_proba([features])[0]
+     st.subheader(f"Prediction:{species[probs.argmax()]}")
+     for name,p in zip(species,probs):
+         st.progress(float(p),text=f"{name}:{p:.0%}")
 
-         with gr.Row():
-             with gr.Column():
-              
-                 sliders=[gr.Slider(4.0, 8.0, value=5.0,step=0.1, label="Sepal Length (cm)"),
-                          gr.Slider(2.0, 4.5, value=3.0,step=0.1, label="Sepal Width (cm)"),
-                          gr.Slider(1.0, 7.0, value=4.0,step=0.1, label="Petal Length (cm)"),
-                          gr.Slider(0.1, 2.5, value=1.0,step=0.1, label="Petal Width (cm)")]
-            
-             with gr.Column():  
-                       iris_output = gr.Label(label="Predicted Species")
-                       gr.Examples(
-                           examples=[[5.1, 3.5, 1.4, 0.2],
-                                     [6.7, 3.1, 4.7, 1.5],
-                                     [7.2, 3.6, 6.1, 2.5]],
-                           example_labels=["Setosa", "Versicolor", "Virginica"],
-                           inputs=sliders,  
-                       )
-
-
-        #predict on page  load 
-         gr.on([app.load,*[s.change for s in sliders]], predict_species, inputs=sliders, outputs=iris_output,show_progress="hidden")
-        
-     with gr.Tab("💬 Sentiment"):
-         with gr.Row():
-             with gr.Column():
-                 text_input = gr.Textbox(label="Enter text for sentiment analysis", placeholder="Type your review here...")
+with sentiment_tab:
+    text=st.text_area("Enter text for sentiment analysis",placeholder="enter your review...")
+    if st.button("Analyzer",type="primary"):
+        if not any(c.isalpha()for c in text):
+            st.error("Please enter text messages")
+        else:
+            results=load_sentiment_model()(
+                text,top_k=None,trunction=True,max_length=512
+            )  
+            for r in results:
+                st.progress(float(r["score"]),
+                            text=f"{EMOJI[r['label']]} {r['label'].title()}: {r['score']:.0%}")
+                
+st.caption("Developed by [Deepa](https://github.com/Web-Deepa) | "
+           "Powered by Streamlit ")                
                  
-                 button = gr.Button("Analyze ",variant="primary")
-             with gr.Column():
-                     sentiment_output = gr.Label(label="Sentiment Analysis ")
-                     gr.Examples(
-        examples=[
-                         "I love this product!",
-                         "This is the worst experience I've ever had.",
-                         "It's okay, not great but not bad either."
-                     ],
-                     inputs=text_input,
-                 )
-         gr.on(button.click, analyze_sentiment, text_input, sentiment_output)
 
-         gr.Markdown(
-        "<div style='text-align: center; margin-top: 20px; color: gray;'>"
-        "Developed by <a href='https://github.com' target='_blank'>Deepa</a> | "
-        "Powered by Gradio and Hugging Face Transformers"
-        "</div>"
-    )     
+             
 
-#main
-if __name__ == "__main__":
-    app.launch(share=True)
-    
+
