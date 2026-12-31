@@ -72,7 +72,7 @@ with sentiment_tab:
             st.error("Please enter text messages")
         else:
             results=load_sentiment_model()(
-                text,top_k=None,trunction=True,max_length=512
+                text,top_k=None,truncation=True,max_length=512
             )  
             for r in results:
                 st.progress(float(r["score"]),
